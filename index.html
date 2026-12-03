@@ -894,7 +894,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.33',APP_BUILD=APP_VERSION+' · 2026-12-02 · minutes';
+const APP_VERSION='v2.2.34',APP_BUILD=APP_VERSION+' · 2026-12-03 · 3p-pct';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -1626,8 +1626,8 @@ function pdfReport(g,kind,lvl){if(!window.jspdf){alert('PDF library failed to lo
  {const CX=36+qtw+22,CW=576-CX,GH=CL>=5?125:CL>=4?150:Math.max(CL>=3?150:CL>=2?175:205,Math.min(270,yq-y-8));var GF=gfModel(g,half);const gy=gfDraw(gfPdfAdapter(doc),g,GF,CX,y,CW,GH,half);if(CL>=4)var R0={x:CX,w:CW,y0:gy+8,y1:yq};y=Math.max(yq,gy+8)}
  // box score
  y+=CL>=2?17:22;sect(half?'First Half Box Score':'Box Score',y);
- const PMb=plusMinus(g,half?HN(g):null),bw2=[20,88,26,38,32,36,36,48,24,24,24,36,22,22,34,30],rows=[...L.map(p=>[p.num,p.name,...row(p.s),PMb?pmFmt(PMb[p.id]):'—']),['','TEAM',...row(T),PMb?pmFmt(PMb.__team):'—']],rh=CL>=5?(rows.length>13?9.5:10.5):CL>=4?(rows.length>13?9.8:11):CL>=2?(rows.length>13?10.5:12):rows.length>13?11.5:13;
- y=table(36,y+6,bw2,['#','PLAYER','PTS','FGM-A','FG%','3PM-A','FTM-A','REB (O/D)','AST','STL','BLK','HUSTLE','TO','PF','MIN','+/-'],rows,{total:1,left:[1],rh,fs:CL>=4?7.2:7.5});
+ const PMb=plusMinus(g,half?HN(g):null),bw2=[20,78,26,38,30,34,30,34,44,24,24,24,30,22,22,30,30],rows=[...L.map(p=>[p.num,p.name,...row(p.s),PMb?pmFmt(PMb[p.id]):'—']),['','TEAM',...row(T),PMb?pmFmt(PMb.__team):'—']],rh=CL>=5?(rows.length>13?9.5:10.5):CL>=4?(rows.length>13?9.8:11):CL>=2?(rows.length>13?10.5:12):rows.length>13?11.5:13;
+ y=table(36,y+6,bw2,['#','PLAYER','PTS','FGM-A','FG%','3PM-A','3P%','FTM-A','REB (O/D)','AST','STL','BLK','HUSTLE','TO','PF','MIN','+/-'],rows,{total:1,left:[1],rh,fs:CL>=4?7.2:7.5});
  if(PMb){doc.setFont('helvetica','italic');doc.setFontSize(6.5);doc.setTextColor(95,102,115);doc.text(PM_NOTE,36,y+7.5);y+=2}
  // insights: team (left) + player (right); from compaction level 1 they flow as one story balanced across both columns
  const CWI=262,XL=36,XR=36+CWI+16,TWI=R0?R0.w-14:CWI-14,FMIN=CL>=3?6.8:7;let FS=8.2,LH=10.1;doc.setFontSize(FS);doc.setFont('helvetica','normal');
@@ -2340,8 +2340,8 @@ function renderPlayers(){const anyOn=game.players.some(x=>x.court),nb=game.playe
  $('players').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=game.players.find(x=>x.id===b.dataset.id);
   if(courtMode){if(!p.court&&game.players.filter(x=>x.court).length>=5){msg('Max 5 on court');return}if(!p.court&&p.s.pf>=foulT().out){msg(`#${p.num} ${p.name} has fouled out — cannot return`);return}tick();p.court=!p.court;if(!p.court&&sel===p.id)sel=null;const st=stopIfShort();if(st!==false)alertMsg(`⏸ Clock stopped — only ${st} on court`);save()}else{if(!p.court){msg(`#${p.num} ${p.name}: Not on court — sub them in first (tap Subs)`);return}sel=p.id}render()});fitTileNames()}
 const pts=s=>2*s.fg2m+3*s.fg3m+s.ftm;
-function row(s){const fgm=s.fg2m+s.fg3m,fga=fgm+s.fg2x+s.fg3x;return[pts(s),fgm+'-'+fga,fga?(100*fgm/fga).toFixed(1):'-',s.fg3m+'-'+(s.fg3m+s.fg3x),s.ftm+'-'+(s.ftm+s.ftx),`${s.oreb+s.dreb} (${s.oreb}/${s.dreb})`,s.ast,s.stl,s.blk,s.hus,s.to,s.pf,fmt(s.sec)]}
-const HEAD=['#','Player','PTS','FGM-A','FG%','3PM-A','FTM-A','REB (O/D)','AST','STL','BLK','HUSTLE','TO','PF','MIN','+/-'];
+function row(s){const fgm=s.fg2m+s.fg3m,fga=fgm+s.fg2x+s.fg3x;return[pts(s),fgm+'-'+fga,fga?(100*fgm/fga).toFixed(1):'-',s.fg3m+'-'+(s.fg3m+s.fg3x),(s.fg3m+s.fg3x)?(100*s.fg3m/(s.fg3m+s.fg3x)).toFixed(1):'-',s.ftm+'-'+(s.ftm+s.ftx),`${s.oreb+s.dreb} (${s.oreb}/${s.dreb})`,s.ast,s.stl,s.blk,s.hus,s.to,s.pf,fmt(s.sec)]}
+const HEAD=['#','Player','PTS','FGM-A','FG%','3PM-A','3P%','FTM-A','REB (O/D)','AST','STL','BLK','HUSTLE','TO','PF','MIN','+/-'];
 const pStat=(p,q)=>q==='all'||q==null?p.s:(p.q&&p.q[q])||blank();
 function totals(g,q){const t=blank();g.players.forEach(p=>{const s=pStat(p,q);Object.keys(t).forEach(k=>t[k]+=s[k]||0)});return t}
 const hasQ=g=>g.players.some(p=>p.q);
