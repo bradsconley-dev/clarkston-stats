@@ -424,7 +424,7 @@ try{var s=real(),pk='__bb_probe__';s.setItem(pk,'1');if(s.getItem(pk)!=='1')thro
 <h2>Shot Chart</h2><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px"><select id="bcWho" class="sel"></select><select id="bcQ" class="sel"></select></div><div id="boxChart" class="chartWrap"></div><button id="bcPcPdf" class="b" style="width:100%;max-width:560px;margin-top:8px;font-size:19px;min-height:52px">🎯 Print Player Shot Charts</button><div id="bcPcNote" style="font-size:13px;opacity:.85;margin-top:3px"></div></section>
 <section id="past" class="hide"><h2>Past Games</h2><div id="pastList"></div></section>
 <section id="pbp" class="hide"><h2>Play-by-Play</h2>
-<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><label>Game <select id="pbpGame" class="sel"></select></label><label>Player <select id="pbpPlayer" class="sel"></select></label><label>Quarter <select id="pbpQ" class="sel"></select></label></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><label>Game <select id="pbpGame" class="sel"></select></label><label>Player <select id="pbpPlayer" class="sel"></select></label><label>Quarter <select id="pbpQ" class="sel"></select></label><button id="pbpAdd" class="g">+ Add stat</button></div>
 <div id="pbpList"></div></section>
 <section id="season" class="hide"><h2 id="seasonH">Season Stats</h2><div id="record" style="font-size:22px;font-weight:bold"></div>
 <div style="margin:8px 0"><button id="viewTot" class="on">Totals</button> <button id="viewAvg">Per Game</button> <button id="sCsv" class="b">Export Season CSV</button> <button id="sPcPdf" class="b">🎯 Player Shot Charts (PDF)</button></div>
@@ -894,7 +894,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.31',APP_BUILD=APP_VERSION+' · 2026-11-23 · scrim-q';
+const APP_VERSION='v2.2.32',APP_BUILD=APP_VERSION+' · 2026-12-02 · add-stat';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -2261,7 +2261,19 @@ function pickAssist(pid){const ev=astFor;closeAst();if(!ev||!game||!game.log.inc
  const a={eid:newEid(),id:pid,key:'ast',q:ev.q,t:ev.t,onP:ev.id,onK:ev.key,onE:ev.eid,n:nextSeq(game)};applyEv(game,a,1);game.log.push(a);msg(`#${p.num} ${p.name}: Assist`);save();render()}
 $('noAst').onclick=closeAst;
 function evLabel(g,e){if(e.tmo)return esc(`⏱ ${e.len===30?'30-second timeout':'Full timeout'}`+(e.extra?' (extra — technical foul)':''));if(e.opp)return esc(evTxt(e));let l=statLbl(e.key);if(isShotKey(e.key)&&e.zone&&ZONES[e.zone])l+=` — ${ZONES[e.zone].name}`;if(isShotKey(e.key)&&validSpot(e.spot))l+=` · ${spotDist(e.spot.x,e.spot.y)} ft`;if(e.key==='ast'&&e.onP){const s=g.players.find(p=>p.id===e.onP);l+=` (on ${s?`#${s.num} ${s.name}`:'?'} ${e.onK==='fg3m'?'3PT':'2PT'})`}if(e.rebOf&&(e.key==='oreb'||e.key==='dreb'))l+=' (after miss)';return esc(l)}
-let pbpG='cur',pbpP='all',pbpQf='all',pbpEdit=null;
+let pbpG='cur',pbpP='all',pbpQf='all',pbpEdit=null,pbpAdding=false;
+// v2.2.32 (BAS-13): add a missed stat to a saved (or the current) game from the play-by-play tab. The event goes at the end of the chosen
+// quarter (clock 0:00, or the live clock if that quarter is being played now) with the same shape the tracker records, so totals / box / reports / Stream Bot pick it up.
+// Sequence number n sits between the quarter's last play and the next quarter's first play, so +/- and lineups credit the lineup on the floor then.
+function addEv(g,pid,key,q,zone){const p=g.players.find(x=>x.id===pid);if(!p)return'Player not found';if(!STATS.some(x=>x[1]===key))return'Pick a stat';q=+q;if(!(q>=1))return'Pick a quarter';
+ if(key==='pf'&&p.s.pf>=foulT().out)return`${p.name} already has ${foulT().out} fouls`;
+ let i=g.log.length;while(i>0&&!(g.log[i-1].q!=null&&g.log[i-1].q<=q))i--;
+ const prev=g.log.slice(0,i).reverse().find(e=>e.n!=null),next=g.log.slice(i).find(e=>e.n!=null);
+ let n;if(next)n=((prev?prev.n:0)+next.n)/2;else{if(prev&&(g.seq||0)<prev.n)g.seq=Math.floor(prev.n);n=nextSeq(g)}
+ const live=g===game&&g.period===q&&g.remain!=null;
+ const ev={eid:newEid(),id:pid,key,q,t:live?g.remain:0,n};
+ if(zone&&isShotKey(key)&&ZONES[zone]&&ZONES[zone].v===shotVal(key))ev.zone=zone;
+ applyEv(g,ev,1);g.log.splice(i,0,ev);return null}
 const pbpGame=()=>pbpG==='cur'?game:past[+pbpG];
 function renderPbp(){if(pbpG==='cur'&&!game)pbpG=past.length?'0':'cur';if(pbpG!=='cur'&&!past[+pbpG])pbpG=game?'cur':'0';const g=pbpGame();
  $('pbpGame').innerHTML=(game?`<option value="cur">Current: vs ${esc(game.opp)}</option>`:'')+past.map((x,i)=>`<option value="${i}">${esc(fmtDate(x.date))} vs ${esc(x.opp)}</option>`).join('');$('pbpGame').value=pbpG;
@@ -2275,13 +2287,20 @@ function renderPbp(){if(pbpG==='cur'&&!game)pbpG=past.length?'0':'cur';if(pbpG!=
   if(pbpEdit===e.eid&&e.tmo)return`<div class="ev"><span class="when">${when}</span><select class="sel" id="edTT"><option value="us" ${e.team==='us'?'selected':''}>Clarkston</option><option value="opp" ${e.team==='opp'?'selected':''}>${esc(g.opp)}</option></select><select class="sel" id="edTL"><option value="60" ${e.len===60?'selected':''}>Full timeout</option><option value="30" ${e.len===30?'selected':''}>30-second timeout</option></select><button class="g" data-tsave="${e.eid}">Save</button><button data-cancel="1">Cancel</button></div>`;
   if(pbpEdit===e.eid)return`<div class="ev"><span class="when">${when}</span><select class="sel" id="edP">${g.players.map(x=>`<option value="${esc(x.id)}" ${x.id===e.id?'selected':''}>#${esc(x.num)} ${esc(x.name)}</option>`).join('')}</select><select class="sel" id="edK">${STATS.map(x=>`<option value="${x[1]}" ${x[1]===e.key?'selected':''}>${x[0]}</option>`).join('')}</select><select class="sel" id="edZ">${zoneOptions(e.key,e.zone)}</select><button class="g" data-save="${e.eid}">Save</button><button data-cancel="1">Cancel</button></div>`;
   return`<div class="ev"><span class="when">${when}</span><span class="what">${who} — <b>${evLabel(g,e)}</b></span>${e.opp?'':`<button data-ed="${e.eid}">Edit</button>`}<button class="r" data-rm="${e.eid}">Remove</button></div>`}).join(''):'<p>No events match.</p>';
+ if(pbpAdding){const dq=pbpQf!=='all'?+pbpQf:(g===game&&g.period?g.period:n);
+  $('pbpList').insertAdjacentHTML('afterbegin',`<div class="ev" id="pbpAddRow"><span class="when">Add</span><select class="sel" id="adP">${g.players.map(x=>`<option value="${esc(x.id)}">#${esc(x.num)} ${esc(x.name)}</option>`).join('')}</select><select class="sel" id="adK">${STATS.map(x=>`<option value="${x[1]}">${x[0]}</option>`).join('')}</select><select class="sel" id="adQ">${Array.from({length:n},(_,i)=>`<option value="${i+1}" ${i+1===dq?'selected':''}>${pLbl(i+1)}</option>`).join('')}</select><select class="sel" id="adZ">${zoneOptions('fg2m','')}</select><button class="g" id="adSave">Save</button><button id="adCancel">Cancel</button></div>`);
+  $('adK').onchange=()=>{$('adZ').innerHTML=zoneOptions($('adK').value,'')};
+  $('adCancel').onclick=()=>{pbpAdding=false;renderPbp()};
+  $('adSave').onclick=()=>{const k=$('adK').value,err=addEv(g,$('adP').value,k,$('adQ').value,isShotKey(k)?$('adZ').value:'');if(err){alert(err);return}pbpAdding=false;save();render();msg('Stat added')}}
+ $('pbpAdd').disabled=!g.players.length;
  $('pbpList').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const e=g.log.find(x=>x.eid===b.dataset.rm);if(!e)return;yesNo(`Remove ${evTxt(e)} (${e.q!=null?pLbl(e.q):'—'} ${e.t!=null?fmtClock(e.t):'—'})?`,{danger:1},()=>{removeEv(g,e.eid);save();render()})});
- $('pbpList').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{pbpEdit=b.dataset.ed;renderPbp()});
+ $('pbpList').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{pbpEdit=b.dataset.ed;pbpAdding=false;renderPbp()});
  const edK=$('edK');if(edK)edK.onchange=()=>{const ev=g.log.find(x=>x.eid===pbpEdit);let cur=$('edZ').value;if(ev&&validSpot(ev.spot)&&isShotKey(edK.value)){const src=validSpot(ev.spotTap)?ev.spotTap:ev.spot;cur=resolveSpot(src.x,src.y,shotVal(edK.value)).zone}$('edZ').innerHTML=zoneOptions(edK.value,cur)};
  $('pbpList').querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{pbpEdit=null;renderPbp()});
  $('pbpList').querySelectorAll('[data-tsave]').forEach(b=>b.onclick=()=>{const err=editTmo(g,b.dataset.tsave,$('edTT').value,+$('edTL').value);if(err){alert(err);return}pbpEdit=null;save();render()});
  $('pbpList').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const err=editEv(g,b.dataset.save,$('edP').value,$('edK').value,isShotKey($('edK').value)?$('edZ').value:'');if(err){alert(err);return}pbpEdit=null;save();render()})}
-$('pbpGame').onchange=e=>{pbpG=e.target.value;pbpP='all';pbpQf='all';pbpEdit=null;renderPbp()};
+$('pbpGame').onchange=e=>{pbpG=e.target.value;pbpP='all';pbpQf='all';pbpEdit=null;pbpAdding=false;renderPbp()};
+$('pbpAdd').onclick=()=>{pbpAdding=true;pbpEdit=null;renderPbp()};
 $('pbpPlayer').onchange=e=>{pbpP=e.target.value;renderPbp()};$('pbpQ').onchange=e=>{pbpQf=e.target.value;renderPbp()};
 $('endGame').onclick=()=>yesNo('End and save this game?',{sub:'Next you\'ll enter the opponent\'s final score.'},endGameNow);
 function endGameNow(){if(!game)return;const os=prompt(`Final score: Clarkston ${pts(totals(game))} - ${game.opp} ? (opponent final)`,game.oppScore??oppLatest(game)??'');if(os===null)return;game.oppScore=os.trim()===''?null:+os;if(game.oppScore!=null&&oppIsLive(game))oppCorrect(game,oppLastP(game),game.oppScore);setRun(false);closeAst();past.unshift(game);game=null;sel=null;$('gdate').value=localDate();save();render();showReport(past[0])}
