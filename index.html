@@ -894,7 +894,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.32',APP_BUILD=APP_VERSION+' · 2026-12-02 · add-stat';
+const APP_VERSION='v2.2.33',APP_BUILD=APP_VERSION+' · 2026-12-02 · minutes';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -932,7 +932,7 @@ $('gdate').value=localDate();
 $('startGame').onclick=()=>{if(!roster.some(p=>!p.inactive)){alert(roster.length?'All roster players are inactive — reactivate players on the Roster tab first.':'Add players to the roster first.');return}
  if(game){yesNo('Discard current game?',{danger:1,sub:'The game in progress is NOT saved to Past Games.'},startNewGame);return}startNewGame()};
 function startNewGame(ok){if(ok!==true&&$('scrimGame')&&$('scrimGame').checked&&typeof sfAsk==='function'){sfAsk();return} /* v2.2.28: scrimmage confirms quarters x minutes first */if(window.AF&&AF.go&&AF.tab()!=='game')AF.go('game',true); // v2.2.26: a new game always lands on Game (e.g. from Home)
- const __F=ok===true&&$('scrimGame')&&$('scrimGame').checked&&typeof sfRead==='function'?sfRead():null;game={qLen:__F?__F.len*60:settings.qLen,otLen:settings.otLen,oppLive:true,oppStats:1,oppFouls:1,oppStl:1,...(settings.askOppAst!==false?{oppAst:1}:{}),oppTap:{},oppAdj:{},opp:$('opp').value.trim()||'Opponent',date:$('gdate').value,venue:$('venue').value.trim()||null,home:$('homeAway').value==='away'?'away':'home',test:!!$('testGame').checked,scrim:!!$('scrimGame').checked,...(__F?{fmt:__F}:{}),...((sid=>sid?{schedId:sid}:{})(typeof schLinkId==='function'?schLinkId():null)),tmo:tmoFromSetup(),keeper:keeperFromSetup(),period:1,remain:__F?__F.len*60:settings.qLen,running:false,log:[],subLog:[],seq:0,starters:null,players:roster.filter(p=>!p.inactive).map(p=>({id:p.id,num:p.num,name:p.name,cls:p.cls||'',pos:p.pos||'',court:false,s:blank()}))};sel=null;$('testGame').checked=false;if($('scrimGame'))$('scrimGame').checked=false;if(typeof sfSync==='function')sfSync(null);save();render();stOpen();if(!game.keeper)alertMsg('👋 Tip: add who is keeping stats — Tools ▾ → Stats kept by (optional)')}
+ const __F=ok===true&&$('scrimGame')&&$('scrimGame').checked&&typeof sfRead==='function'?sfRead():null;game={qLen:__F?__F.len*60:settings.qLen,otLen:settings.otLen,oppLive:true,oppStats:1,oppFouls:1,oppStl:1,...(settings.askOppAst!==false?{oppAst:1}:{}),oppTap:{},oppAdj:{},opp:$('opp').value.trim()||'Opponent',date:$('gdate').value,venue:$('venue').value.trim()||null,home:$('homeAway').value==='away'?'away':'home',test:!!$('testGame').checked,scrim:!!$('scrimGame').checked,...(__F?{fmt:__F}:{}),...((sid=>sid?{schedId:sid}:{})(typeof schLinkId==='function'?schLinkId():null)),tmo:tmoFromSetup(),keeper:keeperFromSetup(),period:1,remain:__F?__F.len*60:settings.qLen,running:false,log:[],subLog:[],mt:{},seq:0,starters:null,players:roster.filter(p=>!p.inactive).map(p=>({id:p.id,num:p.num,name:p.name,cls:p.cls||'',pos:p.pos||'',court:false,s:blank()}))};sel=null;$('testGame').checked=false;if($('scrimGame'))$('scrimGame').checked=false;if(typeof sfSync==='function')sfSync(null);save();render();stOpen();if(!game.keeper)alertMsg('👋 Tip: add who is keeping stats — Tools ▾ → Stats kept by (optional)')}
 /* v2.2.28 scrimmage format: g.fmt={periods,len(min)}; no fmt = 4 quarters + settings.qLen (unchanged). FMT_CTX = game a report/export is working on. */
 var FMT_CTX=null;
 function fmtG(){return FMT_CTX||game}
@@ -952,7 +952,7 @@ function fmtClock(r){r=Math.max(0,r);if(r<60)return Math.floor(r)+'.'+(Math.floo
 function ensureQ(p,n){p.q=p.q||{};return p.q[n]=p.q[n]||blank()}
 function tick(){if(!game||!game.running)return;const now=Date.now(),dt=Math.min((now-last)/1000,game.remain);last=now;
  const r3=x=>Math.round(x*1000)/1000; // keep clock + minutes on whole milliseconds so 0.1 s ticks don't drift
- game.remain=Math.max(0,r3(game.remain-dt));game.players.forEach(p=>{if(p.court){p.s.sec=r3(p.s.sec+dt);const qq=ensureQ(p,game.period);qq.sec=r3(qq.sec+dt)}});
+ {const r0=game.remain;game.remain=Math.max(0,r3(game.remain-dt));if(game.mt)mtRun(game,r0,game.remain);else game.players.forEach(p=>{if(p.court){p.s.sec=r3(p.s.sec+dt);const qq=ensureQ(p,game.period);qq.sec=r3(qq.sec+dt)}})}
  setClockFace(fmtClock(game.remain));
  if(game.remain<=1e-6){game.remain=0;setRun(false);endPeriod();return}
  if(now-lastSave>=1000){lastSave=now;try{save();renderPlayers();if(!$('box').classList.contains('hide'))renderBox()}catch(e){console.error(e)}}}
@@ -974,8 +974,25 @@ function goPeriod(n,force,noAsk){if(!force&&game.remain>0&&game.remain<perLen(ga
  if(game.running)setRun(false);const old=game.period;game.period=n;if(old<=HN(game)&&n>HN(game))hideFoulBanner();game.remain=perLen(n);msg(`${pLbl(n)} — clock set to ${fmtClock(game.remain)}`+(n>RQ(game)&&n>old&&tmoCfg(game).ot>0?` — +${tmoCfg(game).ot*(n-Math.max(old,RQ(game)))} full timeout${tmoCfg(game).ot*(n-Math.max(old,RQ(game)))>1?'s':''} per team (left: Clarkston ${tmoSummary(game,'us').left}, ${game.opp} ${tmoSummary(game,'opp').left})`:''));save();render();if(n!==old){const L=game.players.filter(p=>foulState(p,n)==='warn');if(L.length)showFoulBanner(L)}if(!noAsk&&n>old)periodAsk(game,old,null);if(n>old&&n>=2)qlQueue(n)}
 // clock corrections (± buttons / Set Clock) inside the same period move on-court minutes by the same amount; period changes and the Settings 0:00 reset don't
 const r3ms=x=>Math.round(x*1000)/1000;
-function clockTo(t){if(!game)return 0;if(game.running){tick();if(!game)return 0}const per=game.period,nv=Math.max(0,Math.min(perLen(per),t)),d=r3ms(game.remain-nv);game.remain=nv;
- if(d)game.players.forEach(p=>{if(!p.court)return;const qq=ensureQ(p,per);const dd=d>0?d:-Math.min(-d,qq.sec||0,p.s.sec||0);if(!dd)return;p.s.sec=Math.max(0,r3ms(p.s.sec+dd));qq.sec=Math.max(0,r3ms((qq.sec||0)+dd))}); // clamp: never below 0
+// v2.2.33 (BAS-14) minutes ledger. Games started on v2.2.33+ carry g.mt = {quarter: {L, s:[[hiMs, loMs, onIds], ...]}} keyed to the GAME CLOCK
+// (ms left), not wall time. Each tick paints the clock span it ran with the 5 on the floor; painting the same clock span again (the period
+// clock reset to full and played again, Settings Save at 0:00, a period button tapped back, a rewind then replay) overwrites instead of adding.
+// L = lowest clock reached in that quarter; a clock correction back up from that point (± / Set Clock / turnover give-back) moves L up, which
+// takes the rewound span off whoever was really on the floor during it. Minutes = painted span from L up, per player, so the team total
+// for a quarter can never pass 5 x clock played and each player's minutes are the clock time he was on the floor. Older games: unchanged.
+const msI=x=>Math.round((+x||0)*1000);
+function mtQ(g,q){g.mt=g.mt||{};return g.mt[q]=g.mt[q]||{L:null,s:[]}}
+function mtRun(g,r0,r1){const a=msI(r0),b=msI(r1);if(!(a>b))return;const Q=mtQ(g,g.period),on=g.players.filter(p=>p.court).map(p=>p.id).sort(),S=Q.s,l=S[S.length-1];
+ if(l&&l[1]===a&&l[2].join('|')===on.join('|'))l[1]=b;else S.push([a,b,on]);Q.L=Q.L==null?b:Math.min(Q.L,b);mtSync(g,g.period)}
+function mtBack(g,r0,r1){const a=msI(r0),b=msI(r1);if(!(b>a))return;const Q=g.mt&&g.mt[g.period];if(!Q||Q.L==null)return;if(a<=Q.L+1)Q.L=b;mtSync(g,g.period)}
+function mtSync(g,q){const Q=g.mt&&g.mt[q];if(!Q)return;const L=Q.L==null?-Infinity:Q.L,S=Q.s||[];
+ const xs=[...new Set(S.flatMap(x=>[x[0],x[1]]).concat(Q.L==null?[]:[Q.L]))].sort((x,y)=>y-x),out=[];
+ for(let i=0;i+1<xs.length;i++){const hi=xs[i],lo=xs[i+1];if(lo<L)break;let w=null;for(let j=S.length-1;j>=0;j--)if(S[j][0]>=hi&&S[j][1]<=lo){w=S[j];break}
+  if(!w)continue;const l=out[out.length-1];if(l&&l[1]===hi&&l[2].join('|')===w[2].join('|'))l[1]=lo;else out.push([hi,lo,w[2].slice()])}
+ Q.s=out;const tot={};out.forEach(([hi,lo,ids])=>{const f=ids.length>5?5/ids.length:1;ids.forEach(id=>tot[id]=(tot[id]||0)+(hi-lo)*f)}); // >5 listed (should not happen): share 5 x span
+ g.players.forEach(p=>{const v=Math.round(tot[p.id]||0)/1000;if(v||(p.q&&p.q[q]))ensureQ(p,q).sec=v;p.s.sec=r3ms(Object.values(p.q||{}).reduce((a,x)=>a+(x&&x.sec||0),0))})}
+function clockTo(t){if(!game)return 0;if(game.running){tick();if(!game)return 0}const per=game.period,nv=Math.max(0,Math.min(perLen(per),t)),d=r3ms(game.remain-nv),r0=game.remain;game.remain=nv;
+ if(d&&game.mt){if(d>0)mtRun(game,r0,nv);else mtBack(game,r0,nv)}else if(d)game.players.forEach(p=>{if(!p.court)return;const qq=ensureQ(p,per);const dd=d>0?d:-Math.min(-d,qq.sec||0,p.s.sec||0);if(!dd)return;p.s.sec=Math.max(0,r3ms(p.s.sec+dd));qq.sec=Math.max(0,r3ms((qq.sec||0)+dd))}); // clamp: never below 0
  if(game.running)last=Date.now();save();render();return d}
 function adjClock(sec){if(!game)return;if(game.running){tick();if(!game)return}clockTo(game.remain+sec)} // tick first so the step is relative to the up-to-date clock
 document.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>adjClock(+b.dataset.adj));
@@ -2714,8 +2731,8 @@ function keepToClock(why){if(!toAsk)return;closeToPrompt();if(why!=='auto')msg('
 function stopToClock(){const a=toAsk;if(!a)return;closeToPrompt();if(!game||!game.log.includes(a.ev))return;
  const was=game.running;if(was)haltClock();if(!was&&game.remain!==a.t){render();return} // stopped some other way meanwhile: leave it
  let back=0;if(game.period===a.q){const d=Math.round((a.t-game.remain)*1000)/1000;
-  if(d>0&&(a.nocap||d<=TO_HOLD.ms/1000+5)){back=d;game.remain=a.t;const r3=x=>Math.max(0,Math.round(x*1000)/1000);
-   game.players.forEach(p=>{if(!a.on.includes(p.id)||!p.court)return;p.s.sec=r3(p.s.sec-d);if(p.q&&p.q[a.q])p.q[a.q].sec=r3(p.q[a.q].sec-d)})}}
+  if(d>0&&(a.nocap||d<=TO_HOLD.ms/1000+5)){back=d;const r0=game.remain;game.remain=a.t;if(game.mt)mtBack(game,r0,a.t);else{const r3=x=>Math.max(0,Math.round(x*1000)/1000);
+   game.players.forEach(p=>{if(!a.on.includes(p.id)||!p.court)return;p.s.sec=r3(p.s.sec-d);if(p.q&&p.q[a.q])p.q[a.q].sec=r3(p.q[a.q].sec-d)})}}}
  save();render();alertMsg(`⏸ Clock stopped at ${fmtClock(game.remain)} (${pLbl(game.period)}) — turnover, dead ball`+(back?` · ${back.toFixed(1)} s given back`:''))}
 $('toStop').onclick=e=>{e.stopPropagation();stopToClock()};$('toKeep').onclick=e=>{e.stopPropagation();keepToClock('tap')};
 $('toModal').addEventListener('click',e=>{if(!$('toCard').contains(e.target))keepToClock('outside')});
