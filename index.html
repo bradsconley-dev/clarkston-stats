@@ -894,7 +894,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.37',APP_BUILD=APP_VERSION+' · 2026-12-08 · season-min';
+const APP_VERSION='v2.2.38',APP_BUILD=APP_VERSION+' · 2026-12-09 · opp-ppg';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -2501,7 +2501,9 @@ function oppSeason(){const G=officialGames().filter(oppTracked),c={gp:G.length,p
  G.forEach(g=>{const T=totals(g),O=oppBox(g);c.pts+=pts(T);if(g.oppScore!=null){c.opts+=g.oppScore;c.optsN++}c.fgm+=T.fg2m+T.fg3m;c.fga+=T.fg2m+T.fg3m+T.fg2x+T.fg3x;c.tpm+=T.fg3m;c.tpa+=T.fg3m+T.fg3x;c.ftm+=T.ftm;c.fta+=T.ftm+T.ftx;c.oreb+=T.oreb;c.dreb+=T.dreb;c.to+=T.to;
   ['fgm','fga','tpm','tpa','ftm','fta','oreb','dreb','to'].forEach(k=>o[k]+=O[k])});return{G,c,o,all:officialGames().length}}
 function oppSeasonRows(avg){const{G,c,o,all}=oppSeason(),n=G.length,f=v=>!n?'—':avg?(v/n).toFixed(1):String(v),ma=(m,a)=>!n?'—':`${f(m)}-${f(a)}`;
- const rows=[['Games tracked',String(n),String(n)],['Points'+(avg?' / game':''),f(c.pts),!c.optsN?'—':avg?(c.opts/c.optsN).toFixed(1):String(c.opts)],
+ // v2.2.38: Points per game (one decimal) over the same games as this table; opponents = points allowed per game (games with a final opp score).
+ const ppgC=!n?'—':(c.pts/n).toFixed(1),ppgO=!c.optsN?'—':(c.opts/c.optsN).toFixed(1);
+ const rows=[['Games tracked',String(n),String(n)],...(avg?[['Points per game',ppgC,ppgO]]:[['Points',f(c.pts),!c.optsN?'—':String(c.opts)],['Points per game',ppgC,ppgO]]),
   ['FG',ma(c.fgm,c.fga),ma(o.fgm,o.fga)],['FG%',pct1(c.fgm,c.fga),pct1(o.fgm,o.fga)],['3PT',ma(c.tpm,c.tpa),ma(o.tpm,o.tpa)],['3P%',pct1(c.tpm,c.tpa),pct1(o.tpm,o.tpa)],
   ['FT',ma(c.ftm,c.fta),ma(o.ftm,o.fta)],['FT%',pct1(c.ftm,c.fta),pct1(o.ftm,o.fta)],['Rebounds',f(c.oreb+c.dreb),f(o.oreb+o.dreb)],['Off Reb',f(c.oreb),f(o.oreb)],['Def Reb',f(c.dreb),f(o.dreb)],['Turnovers',f(c.to),f(o.to)]];
  {const FG=officialGames().filter(oppFoulTracked),m=FG.length,cf=FG.reduce((a,g)=>a+totals(g).pf,0),of=FG.reduce((a,g)=>a+oppFoulsIn(g,()=>true),0),ff=v=>!m?'—':avg?(v/m).toFixed(1):String(v);

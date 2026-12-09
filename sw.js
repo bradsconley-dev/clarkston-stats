@@ -2,7 +2,7 @@
 // Safe update flow: a new version installs in the background and WAITS (no automatic skipWaiting, no clients.claim, no reload),
 // so a game in progress is never interrupted; it takes over the next time the app is fully closed and launched again,
 // or when the coach taps the in-app "Update ready" banner (only shown while the clock is stopped).
-const CACHE='wolves-stats-v2.2.37-2026-12-08-season-min-368dee7e';
+const CACHE='wolves-stats-v2.2.38-2026-12-09-opp-ppg-9bc2b3b8';
 const ASSETS=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('wolves-stats-')&&k!==CACHE).map(k=>caches.delete(k)))))});
