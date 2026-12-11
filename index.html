@@ -345,7 +345,10 @@ function report(kind,m,f,l,c,stack){m=String(m==null?'':m).replace(/^Uncaught /,
 W.BBSafe={errors:errs,storageOk:true,oldBrowser:false,report:report,banner:banner};
 W.addEventListener('error',function(e){if(e&&e.target&&e.target!==W&&e.target.tagName)return; /* image/resource load errors are not script errors */
  if(e&&/^script error\.?$/i.test(e.message||'')&&Date.now()-lastCaught<1500)return; /* already reported with full details by the WebKit wrapper below */
- var er=e&&e.error;report(er&&er.name,e&&e.message||(er&&er.message)||'Unknown error',e&&e.filename,e&&e.lineno,e&&e.colno,er&&er.stack)},true);
+ var er=e&&e.error;
+ /* v2.2.43: WebKit reports errors re-thrown by a cross-origin module (Firebase on gstatic) as just "Script error." with no file, line or error object. On a web page that is not an app failure: count it, log it quietly, no banner. */
+ if(!er&&/^script error\.?$/i.test(e&&e.message||'')&&!(e&&(e.filename||e.lineno||e.colno))&&/^https?:$/.test(location.protocol)){W.BBSafe.opaque=(W.BBSafe.opaque||0)+1;try{console.warn('Ignored an opaque "Script error." (a cross-origin script or browser extension; no details are available). The app itself is running.')}catch(x){}return}
+ report(er&&er.name,e&&e.message||(er&&er.message)||'Unknown error',e&&e.filename,e&&e.lineno,e&&e.colno,er&&er.stack)},true);
 W.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;report('Unhandled promise rejection'+(r&&r.name?' '+r.name:''),r&&r.message||String(r),'','',0,r&&r.stack)});
 /* Safari/WebKit (and every iPad browser) hides the real message of errors from a file:// page and reports only "Script error.".
    So on WebKit the app's callbacks are run inside try/catch: the real error (name, message, line, stack) goes to the banner, then is rethrown unchanged. */
@@ -896,7 +899,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.42',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-page';
+const APP_VERSION='v2.2.43',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-safe';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -3175,13 +3178,15 @@ function makeApi(A,U,F){var app=A.initializeApp(cfg()),db=F.getFirestore(app),au
   watchDoc:function(p,cb,err){return F.onSnapshot(F.doc.apply(null,seg(p)),function(s){cb(s.exists()?s.data():null)},err)},
   watchCol:function(p,cb,err){return F.onSnapshot(F.collection.apply(null,seg(p)),function(s){var o=[];s.forEach(function(d){o.push(Object.assign({id:d.id},d.data()))});cb(o)},err)}}}
 function loadApi(){if(api)return Promise.resolve(api);if(W.BB_CLOUD_MOCK){api=W.BB_CLOUD_MOCK;return Promise.resolve(api)}
- if(!apiP)apiP=Promise.all([imp(CDN+'firebase-app.js'),imp(CDN+'firebase-auth.js'),imp(CDN+'firebase-firestore.js')]).then(function(m){api=makeApi(m[0],m[1],m[2]);return api},function(e){apiP=null;throw e});
+ if(!apiP)apiP=Promise.all([imp(CDN+'firebase-app.js'),VIEW?Promise.resolve(null):imp(CDN+'firebase-auth.js'),imp(CDN+'firebase-firestore.js')]).then(function(m){api=makeApi(m[0],m[1],m[2]);return api},function(e){apiP=null;throw e});
  return apiP}
 // =====================================================================================================================
 // VIEWER: ?view=<teamId>. Read-only, no sign-in, live onSnapshot. Data is held in memory only (the page's LS is a memory
 // store in view mode, set up in the head script), so the viewer's own saved bb_ data is never read, written or mixed in.
 // =====================================================================================================================
 var V={meta:undefined,roster:null,live:null,settings:null,games:[],at:0,err:''};
+/* v2.2.43: Firestore re-throws anything its listener callbacks throw (masked as "Script error." in Safari): ours never throw into it, errors are reported here with their real message */
+function sf(f){return function(){try{return f.apply(this,arguments)}catch(e){try{console.error('view callback',e)}catch(x){}try{W.BBSafe&&W.BBSafe.caught&&W.BBSafe.caught(e)}catch(x){}}}}
 function viewBar(t){var b=$('viewBar');if(b)b.innerHTML='<b>👁 View only</b><span id="viewSt">'+t+'</span>'}
 function applyView(){var m=V.meta;
  if(m===null){viewBar('No team found for this link. Ask the coach for a new one.');return}
@@ -3210,13 +3215,13 @@ function startViewer(){D.body.classList.add('viewOnly');setupViewHt();
  if(!configured()){viewBar('Cloud sync not set up yet, so this link can’t show stats. Ask the coach.');return}
  if(!webPage()){viewBar('Open this link in a web browser.');return}
  if(!online())viewBar('Offline: connect to the internet to see the stats.');else viewBar('Loading…');
- var go=function(){loadApi().then(function(a){var t=VIEW,base='teams/'+t,er=function(e){V.err=String(e&&e.message||e);viewBar('Can’t load this team right now. ('+V.err+')')};
-   a.watchDoc(base,function(d){V.meta=d;applyView()},er);
-   a.watchDoc(base+'/data/roster',function(d){V.roster=d;applyView()},er);
-   a.watchDoc(base+'/data/live',function(d){V.live=d;applyView()},er);
-   a.watchDoc(base+'/data/settings',function(d){V.settings=d;applyView()},er);
-   a.watchCol(base+'/games',function(list){V.games=list||[];applyView()},er)},function(){viewBar('Offline: connect to the internet to see the stats.');W.addEventListener('online',function o(){W.removeEventListener('online',o);go()})})};
- go();W.addEventListener('offline',function(){V.meta&&applyView()});W.addEventListener('online',function(){V.meta&&applyView()})}
+ var go=function(){loadApi().then(function(a){var t=VIEW,base='teams/'+t,er=sf(function(e){V.err=String(e&&e.message||e);viewBar('Can’t load this team right now. ('+V.err+')')});
+   a.watchDoc(base,sf(function(d){V.meta=d;applyView()}),er);
+   a.watchDoc(base+'/data/roster',sf(function(d){V.roster=d;applyView()}),er);
+   a.watchDoc(base+'/data/live',sf(function(d){V.live=d;applyView()}),er);
+   a.watchDoc(base+'/data/settings',sf(function(d){V.settings=d;applyView()}),er);
+   a.watchCol(base+'/games',sf(function(list){V.games=list||[];applyView()}),er)},function(){viewBar('Offline: connect to the internet to see the stats.');W.addEventListener('online',function o(){W.removeEventListener('online',o);go()})})};
+ go();setTimeout(function(){if(V.meta===undefined&&online()&&!V.err)viewBar('Still loading… if this stays, check your connection and reopen the link.')},15000);W.addEventListener('offline',function(){V.meta&&applyView()});W.addEventListener('online',function(){V.meta&&applyView()})}
 // =====================================================================================================================
 // OWNER: sign in with Google; every team with data on this device copies up automatically (throttled after each save,
 // right away when a game ends, every 20 s as a safety net, and when the device comes back online). The "queue" is the
