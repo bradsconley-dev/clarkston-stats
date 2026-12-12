@@ -911,7 +911,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.44',APP_BUILD=APP_VERSION+' · 2026-12-11 · frozen-header';
+const APP_VERSION='v2.2.45',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-pdf-row';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -3151,7 +3151,7 @@ body.viewOnly #pastList [data-gi],body.viewOnly #pastList [data-os],body.viewOnl
 body.viewOnly #schedEd,body.viewOnly #bkBox,body.viewOnly #nsBox,body.viewOnly #cloudBox,body.viewOnly #updBar{display:none!important}
 
 /* viewer Halftime PDF button (Box tab; only ever created in view mode) */
-#viewHtPdf{display:block;width:100%;margin:6px 0 10px;font-size:20px;min-height:56px}
+#viewPdfRow{display:flex;flex-wrap:nowrap;gap:8px;margin:6px 0 10px}#viewPdfRow button{flex:0 0 calc(50% - 4px);max-width:calc(50% - 4px);min-width:0;min-height:42px;margin:0;padding:6px 8px;font-size:16px;line-height:1.15;border-width:2px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}#viewPdfRow button.hide{display:none!important}
 </style><script>/* ===== v2.2.39 Cloud sync (owner) + view-only link (viewers) =====
    An ADD-ON. This device's local bb_ storage stays the source of truth; nothing here changes how stats are saved locally.
    Firebase (Auth + Firestore, modular SDK from the gstatic CDN) is loaded lazily, only when cloud sync is used, so the app
@@ -3216,9 +3216,11 @@ function applyView(){var m=V.meta;
 function htReady(g){try{return!!g&&hasQ(g)&&(g!==game||g.period>HN(g)||(g.period===HN(g)&&g.remain<=0))}catch(e){return false}}
 function viewHtPdf(g){if(!g)return null;if(!hasQ(g)){alert('Halftime report needs quarter data (not available for this older game).');return null}return pdfReport(g,'half')}
 function boxGame(){return game||past[0]||null}
-function updHt(){var b=$('viewHtPdf');if(b)b.classList.toggle('hide',!htReady(boxGame()))}
-function setupViewHt(){var bt=$('boxTitle');if(bt&&!$('viewHtPdf')){var b=D.createElement('button');b.id='viewHtPdf';b.className='b hide';b.type='button';b.textContent='📄 Halftime PDF';
-  b.onclick=function(){var g=boxGame();if(htReady(g))viewHtPdf(g)};bt.insertAdjacentElement('afterend',b)}
+function updHt(){var g=boxGame(),h=htReady(g),b=$('viewHtPdf'),f=$('viewFullPdf'),r=$('viewPdfRow');if(b)b.classList.toggle('hide',!h);if(f)f.classList.toggle('hide',!g);if(r)r.classList.toggle('hide',!g&&!h)}
+function setupViewHt(){var bt=$('boxTitle');if(bt&&!$('viewPdfRow')){/* v2.2.45: compact row: Halftime PDF + Full Game PDF side by side (view-only only) */var row=D.createElement('div');row.id='viewPdfRow';row.className='hide';
+  var b=D.createElement('button');b.id='viewHtPdf';b.className='b hide';b.type='button';b.textContent='📄 Halftime PDF';b.onclick=function(){var g=boxGame();if(htReady(g))viewHtPdf(g)};
+  var f=D.createElement('button');f.id='viewFullPdf';f.className='b hide';f.type='button';f.textContent='📄 Full Game PDF';f.onclick=function(){var g=boxGame();if(g)pdfReport(g,'final')};
+  row.appendChild(b);row.appendChild(f);bt.insertAdjacentElement('afterend',row)}
  var pl=$('pastList');if(pl)pl.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('[data-hpdf]');if(!t)return;e.preventDefault();e.stopPropagation();viewHtPdf(past[+t.getAttribute('data-hpdf')])},true);
  if(typeof W.renderBox==='function'){var rb=W.renderBox;W.renderBox=function(){var r=rb.apply(this,arguments);updHt();return r}}}
 function startViewer(){D.body.classList.add('viewOnly');setupViewHt();

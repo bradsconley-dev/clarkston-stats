@@ -2,7 +2,7 @@
 // Safe update flow: a new version installs in the background and WAITS (no automatic skipWaiting, no clients.claim, no reload),
 // so a game in progress is never interrupted; it takes over the next time the app is fully closed and launched again,
 // or when the coach taps the in-app "Update ready" banner (only shown while the clock is stopped).
-const CACHE='wolves-stats-v2.2.44-2026-12-11-frozen-header-96918377';
+const CACHE='wolves-stats-v2.2.45-2026-12-11-view-pdf-row-4cf88d59';
 const ASSETS=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('wolves-stats-')&&k!==CACHE).map(k=>caches.delete(k)))))});
@@ -12,7 +12,7 @@ const BYPASS=/(^|\.)(gstatic\.com|googleapis\.com|firebaseapp\.com|firebaseio\.c
 // v2.2.42: everything under view/ (the view-only page) is never answered from this cache: it always comes from the network, so it can't be mistaken for the full app
 // and a view link can't be served the full app's index.html. Old links to ./?view=<id> are redirected to view/ by index.html itself.
 // v2.2.43: (app change only: opaque "Script error." no longer shows a crash banner; viewer callbacks can't throw into Firestore; viewer skips firebase-auth)
-// v2.2.44: app change only (frozen stat header row on Box Score / Season / Past game tables).
+// v2.2.45: app change only (view-only Box Score: compact Halftime PDF + Full Game PDF row).
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(BYPASS.test(u.hostname)||u.origin!==location.origin)return;
  if(u.pathname.startsWith(new URL('view/',self.registration.scope).pathname))return; // view-only page: network only
  e.respondWith(caches.open(CACHE).then(c=>c.match(r,{ignoreSearch:true}).then(hit=>hit||(r.mode==='navigate'?c.match('index.html'):null)).then(hit=>hit||fetch(r))))});
