@@ -385,7 +385,7 @@ W.LS={getItem:function(k){k=String(k);if(has(k))return mem[k];try{return real().
 W.LS.inMemory=function(){for(var k in mem)if(has(k))return true;return false};
 W.BBSafe.storageProblem=storageProblem;
 /* v2.2.39 view-only link (?view=<teamId>): this page never reads or writes the device's saved data; it lives in memory until the page closes. */
-try{var vq=/[?&]view=([A-Za-z0-9_-]{3,80})(?:&|$)/.exec(location.search||'');if(vq){W.BB_VIEW=vq[1];/* v2.2.42: view links live on their own page (view/) so they can never share the full app's manifest, scope or icon */try{var vm0=document.querySelector('link[rel="manifest"]');if(vm0&&vm0.parentNode)vm0.parentNode.removeChild(vm0);if(/^https?:$/.test(location.protocol)&&!/\/view\/(?:index\.html)?$/.test(location.pathname)){location.replace(location.origin+location.pathname.replace(/[^\/]*$/,'')+'view/?view='+encodeURIComponent(vq[1]))}var vat=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(vat)vat.setAttribute('content','Clarkston View');document.title='Clarkston Basketball Stats (View Only)'}catch(e){}var vmem={},vh=function(k){return Object.prototype.hasOwnProperty.call(vmem,k)};W.LS={getItem:function(k){k=String(k);return vh(k)?vmem[k]:null},setItem:function(k,v){vmem[String(k)]=String(v)},removeItem:function(k){delete vmem[String(k)]},inMemory:function(){return true},viewOnly:true}}}catch(e){}
+try{var vq=/[?&]view=([A-Za-z0-9_-]{3,80})(?:&|$)/.exec(location.search||'');if(vq){W.BB_VIEW=vq[1];/* v2.2.42: view links live on their own page (view/) so they can never share the full app's manifest, scope or icon */try{var vm0=document.querySelector('link[rel="manifest"]');if(vm0&&vm0.parentNode)vm0.parentNode.removeChild(vm0);if(/^https?:$/.test(location.protocol)){location.replace('https://bradsconley-dev.github.io/clarkston-stats-view/?view='+encodeURIComponent(vq[1]))}var vat=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(vat)vat.setAttribute('content','Clarkston View');document.title='Clarkston Basketball Stats (View Only)'}catch(e){}var vmem={},vh=function(k){return Object.prototype.hasOwnProperty.call(vmem,k)};W.LS={getItem:function(k){k=String(k);return vh(k)?vmem[k]:null},setItem:function(k,v){vmem[String(k)]=String(v)},removeItem:function(k){delete vmem[String(k)]},inMemory:function(){return true},viewOnly:true}}}catch(e){}
 if(!W.BB_VIEW)try{var s=real(),pk='__bb_probe__';s.setItem(pk,'1');if(s.getItem(pk)!=='1')throw new Error('storage read-back failed');s.removeItem(pk)}catch(e){storageProblem(e)}
 })();</script>
 <style id="fzCss">/* v2.2.44 frozen stat header: the table wrapper is a scroll pane, header cells stick to its top */
@@ -911,7 +911,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.45',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-pdf-row';
+const APP_VERSION='v2.2.46',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-site';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -3168,7 +3168,7 @@ var FIREBASE_CONFIG={apiKey:"AIzaSyDRaZZ2E4lhrjFJHcIs8cmVW5mbd3xcM84",authDomain
 // ▲▲▲▲▲▲▲▲▲▲ END FIREBASE_CONFIG ▲▲▲▲▲▲▲▲▲▲
 (function(){try{
 var W=window,D=document,$=function(i){return D.getElementById(i)};
-var SDK='13.5.0',CDN='https://www.gstatic.com/firebasejs/'+SDK+'/',VIEW_BASE='https://bradsconley-dev.github.io/clarkston-stats/',CK='bb_cloud',MAXDOC=900000;
+var SDK='13.5.0',CDN='https://www.gstatic.com/firebasejs/'+SDK+'/',VIEW_BASE='https://bradsconley-dev.github.io/clarkston-stats-view/',CK='bb_cloud',MAXDOC=900000;
 var VIEW=W.BB_VIEW||null;
 function cfg(){var m=W.BB_CLOUD_MOCK;return(m&&m.config)||FIREBASE_CONFIG||{}}
 function configured(){var c=cfg();return!!(c&&c.apiKey&&c.projectId&&c.authDomain)}
@@ -3281,7 +3281,7 @@ function startAuth(){if(authStarted||!configured()||!webPage())return Promise.re
 function signIn(){lastErr='';if(!online()){lastErr='You’re offline. Connect to sign in.';ui();return Promise.resolve()}
  return startAuth().then(function(){return api&&api.signIn()}).then(function(){ui()},function(e){lastErr='Sign-in didn’t finish'+(e&&e.code?' ('+e.code+')':'');ui()})}
 function signOut(){var p=api&&user?api.signOut():Promise.resolve();return p.then(function(){user=null;delete st.uid;persist();ui()},function(){ui()})}
-function shareUrl(){if(!user)return'';var t=teamId(curTeam,user.uid),base=webPage()&&/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/[^\/]*$/,''):VIEW_BASE;return base+'view/?view='+encodeURIComponent(t)}
+function shareUrl(){if(!user)return'';var t=teamId(curTeam,user.uid);return VIEW_BASE+'?view='+encodeURIComponent(t)}
 function share(){var u=shareUrl();if(!u)return Promise.resolve();flush();var box=$('cloudLink'),inp=$('cloudUrl');if(box){box.classList.remove('hide');inp.value=u}
  var title='Clarkston '+teamLbl(curTeam)+' Basketball: live stats (view only)';
  try{if(navigator.share)return navigator.share({title:title,url:u}).catch(function(){})}catch(e){}
