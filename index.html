@@ -441,7 +441,7 @@ if(!W.BB_VIEW)try{var s=real(),pk='__bb_probe__';s.setItem(pk,'1');if(s.getItem(
 <h2>Shot Chart</h2><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px"><select id="bcWho" class="sel"></select><select id="bcQ" class="sel"></select></div><div id="boxChart" class="chartWrap"></div><button id="bcPcPdf" class="b" style="width:100%;max-width:560px;margin-top:8px;font-size:19px;min-height:52px">🎯 Print Player Shot Charts</button><div id="bcPcNote" style="font-size:13px;opacity:.85;margin-top:3px"></div></section>
 <section id="past" class="hide"><h2>Past Games</h2><div id="pastList"></div></section>
 <section id="pbp" class="hide"><h2>Play-by-Play</h2>
-<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><label>Game <select id="pbpGame" class="sel"></select></label><label>Player <select id="pbpPlayer" class="sel"></select></label><label>Quarter <select id="pbpQ" class="sel"></select></label><button id="pbpAdd" class="g">+ Add stat</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px"><label>Game <select id="pbpGame" class="sel"></select></label><label>Player <select id="pbpPlayer" class="sel"></select></label><label>Quarter <select id="pbpQ" class="sel"></select></label><button id="pbpAdd" class="g">+ Add stat</button><button id="pbpAddSub" class="g">+ Add sub</button></div>
 <div id="pbpList"></div></section>
 <section id="season" class="hide"><h2 id="seasonH">Season Stats</h2><div id="record" style="font-size:22px;font-weight:bold"></div>
 <div style="margin:8px 0"><button id="viewTot" class="on">Totals</button> <button id="viewAvg">Per Game</button> <button id="sCsv" class="b">Export Season CSV</button> <button id="sPcPdf" class="b">🎯 Player Shot Charts (PDF)</button></div>
@@ -911,7 +911,7 @@ const STATS=[['2PT Make','fg2m','g'],['2PT Miss','fg2x','r'],['3PT Make','fg3m',
 const load=(k,d)=>{try{return JSON.parse(LS.getItem(k))??d}catch(e){return d}};
 const BOOL_SET=['askAst','askZone','req5','ftStop','foulPause','askReb'];
 function normSettings(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};if(!(o.qLen>0))o.qLen=480;if(!(o.otLen>0))o.otLen=240;BOOL_SET.forEach(k=>{const v=o[k];o[k]=!(v===false||v==='false'||v===0||v==='0'||v==='off')});return o}
-const APP_VERSION='v2.2.46',APP_BUILD=APP_VERSION+' · 2026-12-11 · view-site';
+const APP_VERSION='v2.2.47',APP_BUILD=APP_VERSION+' · 2026-12-20 · add-sub + block-miss';
 // ---- v2.2 teams: Varsity / JV / Freshman. Each team has its own storage slot: bb_roster_<id>, bb_game_<id>, bb_past_<id>, bb_settings_<id>, bb_keeper_<id>;
 // bb_team = last selected team. Migration (once, idempotent): the old unsuffixed v2.1 keys are COPIED to the Varsity slot and verified; the old keys are left untouched as a backup and never written again.
 const TEAMS=[['varsity','Varsity'],['jv','JV'],['freshman','Freshman']],TEAM_IDS=TEAMS.map(t=>t[0]),TEAM_KEYS=['bb_roster','bb_game','bb_past','bb_settings','bb_keeper'],TEAM_SEL='bb_team',TEAM_MIG='bb_teams_migrated';
@@ -1048,7 +1048,7 @@ const statLbl=k=>(STATS.find(s=>s[1]===k)||[k])[0];
 function applyEv(g,e,sign){if(e.tmo)return; // timeouts are counted from the log, no stat to apply
  if(e.opp){g.oppTap=g.oppTap||{};g.oppTap[e.q]=(g.oppTap[e.q]||0)+sign*e.pts;return}const p=g.players.find(p=>p.id===e.id);if(!p)return;p.s[e.key]=Math.max(0,(p.s[e.key]||0)+sign);
  if(e.q!=null){p.q=p.q||{};if(sign>0||p.q[e.q]){const qq=p.q[e.q]=p.q[e.q]||blank();qq[e.key]=Math.max(0,(qq[e.key]||0)+sign)}}}
-function removeEv(g,eid){const i=g.log.findIndex(e=>e.eid===eid);if(i<0)return false;applyEv(g,g.log[i],-1);g.log.splice(i,1);g.log.filter(e=>e.rebOf===eid||e.astOf===eid||e.stlOf===eid||(e.key==='ast'&&e.onE===eid)).forEach(e=>removeEv(g,e.eid));return true}
+function removeEv(g,eid){const i=g.log.findIndex(e=>e.eid===eid);if(i<0)return false;const e0=g.log[i];applyEv(g,g.log[i],-1);g.log.splice(i,1);g.log.filter(e=>e.rebOf===eid||e.astOf===eid||e.stlOf===eid||e.blkOf===eid||(e.key==='ast'&&e.onE===eid)).forEach(e=>removeEv(g,e.eid));if(e0.blkOf)removeEv(g,e0.blkOf);return true}
 function editEv(g,eid,pid,key,zone){const e=g.log.find(e=>e.eid===eid);if(!e)return'Event not found';if(e.opp)return'Opponent scoring entries can only be removed';if(e.tmo)return'Use the timeout editor';const np=g.players.find(p=>p.id===pid);if(!np)return'Player not found';
  if(key==='pf'&&!(e.id===pid&&e.key==='pf')&&np.s.pf>=foulT().out)return`${np.name} already has ${foulT().out} fouls`;
  applyEv(g,e,-1);e.id=pid;if(e.key!==key){delete e.onP;delete e.onK;delete e.onE}if(zone!==undefined){if(zone&&isShotKey(key)&&ZONES[zone]&&ZONES[zone].v===shotVal(key))e.zone=zone;else delete e.zone}else if(e.zone&&(!isShotKey(key)||!ZONES[e.zone]||ZONES[e.zone].v!==shotVal(key)))delete e.zone;e.key=key;fixEvSpot(e,zone);applyEv(g,e,1);return null}
@@ -1800,7 +1800,7 @@ function showReport(g){repG=g;$('repSub').textContent=`${reportSubject(g)} → $
 $('repPdf').onclick=()=>{if(repG)pdfReport(repG,'final')};$('repPcPdf').onclick=()=>{if(repG)pdfPlayerCharts(repG)};
 $('repView').onclick=()=>{if(repG)openReport(repG)};$('repDl').onclick=()=>{if(repG)downloadReport(repG)};
 $('repEmail').onclick=()=>{if(repG)openMail(repG)};$('repCsv').onclick=()=>{if(repG)download(repG)};$('repClose').onclick=()=>{repG=null;$('repModal').classList.add('hide')};
-function evTxt(e){if(e.tmo)return`${e.len===30?'30s':'Full'} Timeout`+(e.extra?' (extra)':'');if(e.opp&&OPP_KEYS[e.key])return OPP_KEYS[e.key];return e.opp?`OPP ${e.pts>0?'+':''}${e.pts}`:statLbl(e.key)+(e.rebOf?' (after miss)':'')}
+function evTxt(e){if(e.tmo)return`${e.len===30?'30s':'Full'} Timeout`+(e.extra?' (extra)':'');if(e.opp&&OPP_KEYS[e.key])return OPP_KEYS[e.key]+(e.blkOf?' (blocked)':'');return e.opp?`OPP ${e.pts>0?'+':''}${e.pts}`:statLbl(e.key)+(e.rebOf?' (after miss)':'')}
 function oppTapBtn(n){if(!game)return;closeReb();if(n<0&&(oppLatest(game)||0)<=0){msg('Opponent score is already 0');return}
  logCourt(game);const ev={eid:newEid(),opp:true,id:'__opp',key:'opp',pts:n,q:game.period,t:game.remain,n:nextSeq(game)};applyEv(game,ev,1);game.log.push(ev);msg(`${game.opp}: ${evTxt(ev)}`);save();render();if(n===2&&!ftSeq)askOppPaint(ev);else if(n===3&&settings.askOppAst!==false&&!ftSeq)askOppAstNow(ev)}
 // v2.2.4: opponent makes get NO delay before 'Assisted?' (no player to pick) — it opens immediately after the 2/3 (and paint) answer
@@ -2020,20 +2020,29 @@ function fgStart(team,make,kind){if(!game){msg('Start a game first');return}if(f
 function renderFg(){const S=fgSeq,M=$('fgModal');if(!S||!game){M.classList.add('hide');return}const mk=S.make,us=S.team==='us';let title,sub,body;
  if(S.stage==='val'){title=`${us?'':'OPP '}FG ${mk?'Make':'Miss'} — 2 PT or 3 PT?`;sub=us?'Clarkston':game.opp;
   body=`<div class="fgV ${mk?'mk':'ms'}"><button data-fgv="2">2 PT</button><button data-fgv="3">3 PT</button></div>`}
+ else if(S.stage==='bval'){const b=game.players.find(p=>p.id===S.pid);title='Blocked shot — 2 PT or 3 PT?';sub=`Block by ${b?`#${b.num} ${b.name}`:'Clarkston'} · ${game.opp} missed shot is logged too, then the rebound`;
+  body=`<div class="fgV ms"><button data-fgv="2">2 PT</button><button data-fgv="3">3 PT</button></div>`}
  else{const c=game.players.filter(p=>p.court),to=!!S.kind,lab=to?(STATS.find(x=>x[1]===S.kind)||[S.kind])[0]:'';title=to?`${lab} — who?`:`Who ${mk?'made':'missed'} the ${S.v}?`;sub=to?`Clarkston ${lab.toLowerCase()} · on-court players`+({to:' · steal question next',pf:' · free throws next'}[S.kind]||''):`Clarkston ${S.v}PT ${mk?'make':'miss'} · on-court players`+(settings.askZone!==false?' · spot next':'');
   body=`<div class="ftList">${c.map(p=>`<button class="b${p.id===sel?' pk':''}" data-fgp="${esc(p.id)}"><b class="pn">#${esc(p.num)}</b> <span class="pnm">${esc(p.name)}</span>${p.id===sel?'<small>selected</small>':''}</button>`).join('')}</div>`}
- $('fgTitle').textContent=title;$('fgSub').textContent=sub;$('fgBody').innerHTML=body;$('fgBack').classList.toggle('hide',S.stage==='val'||!!S.kind);
+ $('fgTitle').textContent=title;$('fgSub').textContent=sub;$('fgBody').innerHTML=body;$('fgBack').classList.toggle('hide',S.stage==='val'||(!!S.kind&&S.stage!=='bval'));$('fgBack').textContent=S.stage==='bval'?'← Who?':'← 2 or 3';
  $('fgBody').querySelectorAll('[data-fgv]').forEach(b=>b.onclick=e=>{e.stopPropagation();fgVal(+b.dataset.fgv)});
  $('fgBody').querySelectorAll('[data-fgp]').forEach(b=>b.onclick=e=>{e.stopPropagation();fgWho(b.dataset.fgp)});
  M.classList.remove('hide')}
 function fgClose(){fgSeq=null;$('fgModal').classList.add('hide')}
 function fgVal(v){const S=fgSeq;if(!S||!game)return fgClose();if(v!==2&&v!==3)return;S.v=v;
+ if(S.stage==='bval'){const pid=S.pid;fgClose();recordBlock(pid,v);return}
  if(S.team==='opp'){fgClose();if(S.make)oppTapBtn(v);else oppKeyBtn(v===3?'oppx3':'oppx2');return}
  S.stage='who';renderFg()}
 function fgWho(pid){const S=fgSeq;if(!S||!game||S.stage!=='who')return fgClose();const p=game.players.find(x=>x.id===pid);if(!p||!p.court){renderFg();return}
+ if(S.kind==='blk'){S.pid=p.id;S.stage='bval';renderFg();return} // v2.2.47: Block -> who? -> 2 PT or 3 PT? -> block + opponent miss + rebound prompt
  const key=S.kind?S.kind:`fg${S.v}${S.make?'m':'x'}`;fgClose();sel=p.id;record(key)}
 $('fgCancel').onclick=e=>{e.stopPropagation();if(fgSeq)msg(fgSeq.kind?(STATS.find(x=>x[1]===fgSeq.kind)||[''])[0]+' cancelled — nothing recorded':'Shot cancelled — nothing recorded');fgClose()};
-$('fgBack').onclick=e=>{e.stopPropagation();if(fgSeq){fgSeq.stage='val';fgSeq.v=null;renderFg()}};
+$('fgBack').onclick=e=>{e.stopPropagation();if(fgSeq){fgSeq.stage=fgSeq.stage==='bval'?'who':'val';fgSeq.v=null;renderFg()}};
+// v2.2.47: a Block also logs the opponent's missed shot (oppx2 / oppx3), linked with blkOf, and asks for the rebound like OPP FG MISS.
+function recordBlock(pid,v){const p=game&&game.players.find(x=>x.id===pid);if(!p)return;if(!p.court){msg('Not on court — sub them in first');render();return}
+ closeReb();logCourt(game);const b={eid:newEid(),id:p.id,key:'blk',q:game.period,t:game.remain,n:nextSeq(game)};applyEv(game,b,1);game.log.push(b);
+ const k=v===3?'oppx3':'oppx2',m={eid:newEid(),opp:true,id:'__opp',key:k,pts:0,q:b.q,t:b.t,blkOf:b.eid,n:nextSeq(game)};game.log.push(m);
+ msg(`#${p.num} ${p.name}: Block — ${game.opp}: ${OPP_KEYS[k]}`);save();render();if(!ftNoReb)setTimeout(()=>askReb(m),0)}
 $('oppFgMake').onclick=()=>fgStart('opp',true);$('oppFgMiss').onclick=()=>fgStart('opp',false);
 // ---- rebound prompt after every miss (ours or theirs, FTs included). Clarkston -> pick an on-court player (OREB if our shot, DREB if theirs); Opponent -> one tap.
 let rebFor=null;
@@ -2304,7 +2313,7 @@ function pickAssist(pid){const ev=astFor;closeAst();if(!ev||!game||!game.log.inc
  const a={eid:newEid(),id:pid,key:'ast',q:ev.q,t:ev.t,onP:ev.id,onK:ev.key,onE:ev.eid,n:nextSeq(game)};applyEv(game,a,1);game.log.push(a);msg(`#${p.num} ${p.name}: Assist`);save();render()}
 $('noAst').onclick=closeAst;
 function evLabel(g,e){if(e.tmo)return esc(`⏱ ${e.len===30?'30-second timeout':'Full timeout'}`+(e.extra?' (extra — technical foul)':''));if(e.opp)return esc(evTxt(e));let l=statLbl(e.key);if(isShotKey(e.key)&&e.zone&&ZONES[e.zone])l+=` — ${ZONES[e.zone].name}`;if(isShotKey(e.key)&&validSpot(e.spot))l+=` · ${spotDist(e.spot.x,e.spot.y)} ft`;if(e.key==='ast'&&e.onP){const s=g.players.find(p=>p.id===e.onP);l+=` (on ${s?`#${s.num} ${s.name}`:'?'} ${e.onK==='fg3m'?'3PT':'2PT'})`}if(e.rebOf&&(e.key==='oreb'||e.key==='dreb'))l+=' (after miss)';return esc(l)}
-let pbpG='cur',pbpP='all',pbpQf='all',pbpEdit=null,pbpAdding=false;
+let pbpG='cur',pbpP='all',pbpQf='all',pbpEdit=null,pbpAdding=false,pbpAddSub=false;
 // v2.2.32 (BAS-13): add a missed stat to a saved (or the current) game from the play-by-play tab. The event goes at the end of the chosen
 // quarter (clock 0:00, or the live clock if that quarter is being played now) with the same shape the tracker records, so totals / box / reports / Stream Bot pick it up.
 // Sequence number n sits between the quarter's last play and the next quarter's first play, so +/- and lineups credit the lineup on the floor then.
@@ -2371,6 +2380,63 @@ function fixSub(g,n,inA,outA){const R=subRows(g),k=R.findIndex(r=>r.x.n===n);if(
   ids.forEach(id=>{const p=g.players.find(x=>x.id===id);if(!p)return;const qs=new Set([...Object.keys(before[id]||{}),...Object.keys(after[id]||{})]);
    qs.forEach(q=>{const d=r3ms(((after[id]||{})[q]||0)-((before[id]||{})[q]||0));if(!d)return;const qq=ensureQ(p,+q);qq.sec=Math.max(0,r3ms((qq.sec||0)+d));p.s.sec=Math.max(0,r3ms((p.s.sec||0)+d))})})}
  return null}
+// v2.2.47: "+ Add sub" in the play-by-play. A substitution that was missed while the game was played is inserted at a past quarter + clock.
+// The new g.subLog entry gets a sequence number n between the last play/sub BEFORE that clock moment and the first one AT or AFTER it, so plays
+// before the sub keep the old lineup and plays at/after it use the new lineup (+/-, lineup runs). The swap is carried forward through later
+// entries exactly like fixSub (until a later sub already handles it; later entries that become no-ops are dropped), then minutes follow:
+// clock ledger (g.mt) -> the stretch's clock time moves from the player who went out to the one who came in, mtSync recomputes every player;
+// older games without a ledger -> subSecs() before/after difference. Live game: if the swap reaches the current lineup, p.court follows.
+function parseClk(v){const m=String(v==null?'':v).trim().match(/^(\d{1,2}):([0-5]\d(?:\.\d)?)$|^(\d{1,2}(?:\.\d)?)$/);if(!m)return null;return m[1]!=null?+m[1]*60+ +m[2]:+m[3]}
+function addSubAt(g,q,t,inA,outA){if(!g)return'No game';const R0=subRows(g);if(!R0.length)return'No lineup log for this game (saved before subs were logged), so a sub can\'t be added';
+ q=+q;if(!(q>=1)||q>periodsOf(g))return'Pick a quarter';if(t==null||isNaN(t))return'Enter the clock time as M:SS, e.g. 5:30';
+ const L=lenOf(g,q);if(t<0||t>L+1e-6)return'Clock time must be between 0:00 and '+fmtClock(L)+' in '+pLbl(q);
+ const live=g===game;if(live){if(q>g.period)return pLbl(q)+" hasn't been played yet";if(q===g.period&&t<(g.remain||0)-0.05)return fmtClock(t)+" hasn't happened yet — the clock is at "+fmtClock(g.remain||0)}
+ inA=(inA||[]).filter(Boolean);outA=(outA||[]).filter(Boolean);const all=[...inA,...outA],nm=id=>subNm(g,id);
+ if(!inA.length&&!outA.length)return'Pick who came IN and who went OUT';
+ if(new Set(all).size!==all.length)return'A player is picked twice';if(all.some(id=>!g.players.some(p=>p.id===id)))return'Player not found';
+ const S=subKey(q,t),K=x=>subKey(+x.q||1,+x.t||0),when=pLbl(q)+' '+fmtClock(t);
+ let prev=null;for(const r of R0){if(K(r.x)<S||(r.first&&K(r.x)<=S))prev=r.x.on.slice();else break}
+ if(!prev)return'No lineup was on the floor yet at '+when+' (before the starting lineup)';
+ const bad=outA.find(id=>!prev.includes(id));if(bad)return nm(bad)+' was not on the floor at '+when+", so he can't go out there";
+ const dup=inA.find(id=>prev.includes(id));if(dup)return nm(dup)+' was already on the floor at '+when;
+ if(inA.length!==outA.length)return'Pick the same number of players IN and OUT';
+ const N=prev.filter(id=>!outA.includes(id)).concat(inA).sort();if(N.length>5)return'That puts '+N.length+' on the floor (max 5)';
+ const its=[];(g.log||[]).forEach(e=>{if(e.n!=null&&e.q!=null)its.push({n:e.n,k:K(e),st:false})});R0.forEach(r=>its.push({n:r.x.n,k:K(r.x),st:r.first}));
+ const isB=x=>x.k<S||(x.st&&x.k<=S),bef=its.filter(isB).map(x=>x.n),aft=its.filter(x=>!isB(x)).map(x=>x.n);
+ let lo=bef.length?Math.max(...bef):0,hi=aft.length?Math.min(...aft):null,n;
+ const sq=g.seq||0;if(hi!=null&&lo>=hi){const c=aft.filter(x=>x>lo);if(c.length)hi=Math.min(...c);else hi=null}
+ if(hi!=null)n=(lo+hi)/2;else n=Math.max(sq,lo)+1;if(n>sq)g.seq=n;
+ const Rm=prev.filter(id=>!N.includes(id)),Ad=N.filter(id=>!prev.includes(id));
+ const P=[];for(let i=0;i<Math.max(Rm.length,Ad.length);i++)P.push({r:Rm[i]||null,a:Ad[i]||null,act:true,end:null});
+ const k=R0.findIndex(r=>r.x.n>n),J=k<0?R0.length:k;
+ const ons=[];for(let j=J;j<R0.length;j++){let cur=R0[j].x.on.slice();P.forEach(p=>{if(!p.act)return;
+   if(p.r&&p.a){if(cur.includes(p.r)&&!cur.includes(p.a))cur=cur.map(id=>id===p.r?p.a:id);else{p.act=false;p.end=j}}
+   else if(p.r){if(cur.includes(p.r))cur=cur.filter(id=>id!==p.r);else{p.act=false;p.end=j}}
+   else{if(!cur.includes(p.a)&&cur.length<5)cur.push(p.a);else{p.act=false;p.end=j}}});
+  if(cur.length>5)return'That puts '+cur.length+' on the floor later ('+pLbl(R0[j].x.q)+' '+fmtClock(R0[j].x.t)+')';ons.push(cur.sort())}
+ const oldLast=R0[R0.length-1].x.on.slice().sort().join('|'),liveOn=live?g.players.filter(p=>p.court).map(p=>p.id).sort().join('|'):null;
+ const newLast=J===R0.length?N:ons[ons.length-1],syncCourt=live&&liveOn===oldLast;
+ if(syncCourt){const fo=newLast.map(id=>g.players.find(p=>p.id===id)).find(p=>p&&p.s.pf>=foulT().out&&!oldLast.split('|').includes(p.id));if(fo)return'#'+fo.num+' '+fo.name+" has fouled out — he can't be on the floor now"}
+ if(live&&g.running)tick();
+ const before=g.mt?null:subSecs(g);
+ g.subLog.push({n,q,t:Math.round(t*10)/10,on:N.slice(),in:N.filter(id=>!prev.includes(id)),out:prev.filter(id=>!N.includes(id)),added:1});
+ let pv=N.slice();const drop=[];
+ for(let j=J;j<R0.length;j++){const x=R0[j].x;x.on=ons[j-J];x.in=x.on.filter(id=>!pv.includes(id));x.out=pv.filter(id=>!x.on.includes(id));if(!x.in.length&&!x.out.length)drop.push(x);else pv=x.on}
+ if(drop.length)g.subLog=g.subLog.filter(x=>!drop.includes(x));
+ g.subLog.sort((a,b)=>a.n-b.n); // keep array order = sequence order, so logCourt's last-entry check sees the latest lineup
+ if(syncCourt){g.players.forEach(p=>{p.court=newLast.includes(p.id)});if(sel&&!newLast.includes(sel))sel=null}
+ if(g.mt){const T=200;
+  P.forEach(p=>{const E=p.end!=null?subKey(R0[p.end].x.q,R0[p.end].x.t):Infinity;
+   Object.keys(g.mt).forEach(qq=>{const Q=g.mt[qq];if(!Q||!Array.isArray(Q.s))return;const base=+qq*1e7,out=[];
+    Q.s.forEach(sg=>{let pcs=[sg];[S,E].forEach(pt=>{if(!isFinite(pt))return;const ms=base-pt;pcs=pcs.flatMap(x=>ms<x[0]-T&&ms>x[1]+T?[[x[0],ms,x[2]],[ms,x[1],x[2]]]:[x])});
+     pcs.forEach(x=>{const mid=base-(x[0]+x[1])/2;let ids=x[2].slice();if(mid>=S&&mid<E){
+       if(p.r&&p.a){if(ids.includes(p.r)&&!ids.includes(p.a))ids=ids.map(id=>id===p.r?p.a:id)}else if(p.r)ids=ids.filter(id=>id!==p.r);else if(!ids.includes(p.a)&&ids.length<5)ids.push(p.a)}
+      out.push([x[0],x[1],ids.sort()])})});Q.s=out})});
+  Object.keys(g.mt).forEach(qq=>mtSync(g,+qq))}
+ else{const after=subSecs(g),ids=new Set([...Object.keys(before),...Object.keys(after)]);
+  ids.forEach(id=>{const p=g.players.find(x=>x.id===id);if(!p)return;const qs=new Set([...Object.keys(before[id]||{}),...Object.keys(after[id]||{})]);
+   qs.forEach(qq=>{const d=r3ms(((after[id]||{})[qq]||0)-((before[id]||{})[qq]||0));if(!d)return;const q2=ensureQ(p,+qq);q2.sec=Math.max(0,r3ms((q2.sec||0)+d));p.s.sec=Math.max(0,r3ms((p.s.sec||0)+d))})})}
+ return null}
 function renderPbp(){if(pbpG==='cur'&&!game)pbpG=past.length?'0':'cur';if(pbpG!=='cur'&&!past[+pbpG])pbpG=game?'cur':'0';const g=pbpGame();
  $('pbpGame').innerHTML=(game?`<option value="cur">Current: vs ${esc(game.opp)}</option>`:'')+past.map((x,i)=>`<option value="${i}">${esc(fmtDate(x.date))} vs ${esc(x.opp)}</option>`).join('');$('pbpGame').value=pbpG;
  if(!g){$('pbpPlayer').innerHTML='';$('pbpQ').innerHTML='';$('pbpList').innerHTML='<p>No games yet.</p>';return}
@@ -2395,17 +2461,25 @@ function renderPbp(){if(pbpG==='cur'&&!game)pbpG=past.length?'0':'cur';if(pbpG!=
   $('adK').onchange=()=>{$('adZ').innerHTML=zoneOptions($('adK').value,'')};
   $('adCancel').onclick=()=>{pbpAdding=false;renderPbp()};
   $('adSave').onclick=()=>{const k=$('adK').value,err=addEv(g,$('adP').value,k,$('adQ').value,isShotKey(k)?$('adZ').value:'');if(err){alert(err);return}pbpAdding=false;save();render();msg('Stat added')}}
- $('pbpAdd').disabled=!g.players.length;
+ if(pbpAddSub){const dq=pbpQf!=='all'?+pbpQf:(g===game&&g.period?g.period:n);
+  const R=subRows(g),onIds=R.length?R[R.length-1].x.on:[],allIds=g.players.map(p=>p.id),bench=allIds.filter(id=>!onIds.includes(id));
+  const opt=(ids,ph)=>'<option value="">'+ph+'</option>'+g.players.map(p=>'<option value="'+esc(p.id)+'">#'+esc(p.num)+' '+esc(p.name)+'</option>').join('');
+  $('pbpList').insertAdjacentHTML('afterbegin','<div class="ev sub" id="pbpAddSubRow"><span class="when">Add sub</span><label>Quarter <select class="sel" id="asQ">'+Array.from({length:n},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===dq?'selected':'')+'>'+pLbl(i+1)+'</option>').join('')+'</select></label><label>Clock <input id="asT" inputmode="decimal" placeholder="M:SS" aria-label="Clock time M:SS" style="width:84px;min-height:44px;font-size:18px;text-align:center"></label><span style="flex-basis:100%;display:flex;gap:8px;align-items:center"><span class="subLbl" style="min-width:42px">IN</span><select class="sel" data-asin="1" aria-label="Player in" style="flex:1;min-width:150px">'+opt(allIds,'—')+'</select></span><span style="flex-basis:100%;display:flex;gap:8px;align-items:center"><span class="subLbl" style="min-width:42px">OUT</span><select class="sel" data-asout="1" aria-label="Player out" style="flex:1;min-width:150px">'+opt(allIds,'—')+'</select></span><span id="asMore" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center"></span><button id="asAdd2" type="button">+ Another swap</button><button class="g" id="asSave">Save</button><button id="asCancel">Cancel</button><small style="flex-basis:100%;opacity:.8">Missed sub: enter the quarter and clock when it happened. Minutes, +/- and lineups update from that moment.</small></div>');
+  $('asAdd2').onclick=()=>{if($('asMore').querySelectorAll('[data-asin]').length>=4)return;$('asMore').insertAdjacentHTML('beforeend','<span class="asPair"><span class="subLbl">IN</span> <select class="sel" data-asin="1" aria-label="Player in">'+opt(allIds,'—')+'</select> <span class="subLbl">OUT</span> <select class="sel" data-asout="1" aria-label="Player out">'+opt(allIds,'—')+'</select></span>')};
+  $('asCancel').onclick=()=>{pbpAddSub=false;renderPbp()};
+  $('asSave').onclick=()=>{const v=s=>[...$('pbpAddSubRow').querySelectorAll(s)].map(x=>x.value);const tv=$('asT').value,err=addSubAt(g,+$('asQ').value,String(tv).trim()===''?null:parseClk(tv),v('[data-asin]'),v('[data-asout]'));if(err){alert(err);return}pbpAddSub=false;save();render();msg('Sub added — minutes, +/- and lineups updated')}}
+ $('pbpAdd').disabled=!g.players.length;if($('pbpAddSub'))$('pbpAddSub').disabled=!g.players.length||!subRows(g).length;
  $('pbpList').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const e=g.log.find(x=>x.eid===b.dataset.rm);if(!e)return;yesNo(`Remove ${evTxt(e)} (${e.q!=null?pLbl(e.q):'—'} ${e.t!=null?fmtClock(e.t):'—'})?`,{danger:1},()=>{removeEv(g,e.eid);save();render()})});
- $('pbpList').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{pbpEdit=b.dataset.ed;pbpAdding=false;renderPbp()});
+ $('pbpList').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{pbpEdit=b.dataset.ed;pbpAdding=false;pbpAddSub=false;renderPbp()});
  const edK=$('edK');if(edK)edK.onchange=()=>{const ev=g.log.find(x=>x.eid===pbpEdit);let cur=$('edZ').value;if(ev&&validSpot(ev.spot)&&isShotKey(edK.value)){const src=validSpot(ev.spotTap)?ev.spotTap:ev.spot;cur=resolveSpot(src.x,src.y,shotVal(edK.value)).zone}$('edZ').innerHTML=zoneOptions(edK.value,cur)};
  $('pbpList').querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{pbpEdit=null;renderPbp()});
- $('pbpList').querySelectorAll('[data-sed]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();pbpEdit='s:'+b.dataset.sed;pbpAdding=false;renderPbp()});
+ $('pbpList').querySelectorAll('[data-sed]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();pbpEdit='s:'+b.dataset.sed;pbpAdding=false;pbpAddSub=false;renderPbp()});
  $('pbpList').querySelectorAll('[data-ssave]').forEach(b=>b.onclick=()=>{const v=s=>[...$('pbpList').querySelectorAll(s)].map(x=>x.value);const err=fixSub(g,+b.dataset.ssave,v('[data-sin]'),v('[data-sout]'));if(err){alert(err);return}pbpEdit=null;save();render();msg('Sub fixed — minutes, +/- and lineups updated')});
  $('pbpList').querySelectorAll('[data-tsave]').forEach(b=>b.onclick=()=>{const err=editTmo(g,b.dataset.tsave,$('edTT').value,+$('edTL').value);if(err){alert(err);return}pbpEdit=null;save();render()});
  $('pbpList').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const err=editEv(g,b.dataset.save,$('edP').value,$('edK').value,isShotKey($('edK').value)?$('edZ').value:'');if(err){alert(err);return}pbpEdit=null;save();render()})}
-$('pbpGame').onchange=e=>{pbpG=e.target.value;pbpP='all';pbpQf='all';pbpEdit=null;pbpAdding=false;renderPbp()};
-$('pbpAdd').onclick=()=>{pbpAdding=true;pbpEdit=null;renderPbp()};
+$('pbpGame').onchange=e=>{pbpG=e.target.value;pbpP='all';pbpQf='all';pbpEdit=null;pbpAdding=false;pbpAddSub=false;renderPbp()};
+$('pbpAdd').onclick=()=>{pbpAdding=true;pbpAddSub=false;pbpEdit=null;renderPbp()};
+$('pbpAddSub').onclick=()=>{pbpAddSub=true;pbpAdding=false;pbpEdit=null;renderPbp()};
 $('pbpPlayer').onchange=e=>{pbpP=e.target.value;renderPbp()};$('pbpQ').onchange=e=>{pbpQf=e.target.value;renderPbp()};
 $('endGame').onclick=()=>yesNo('End and save this game?',{sub:'Next you\'ll enter the opponent\'s final score.'},endGameNow);
 function endGameNow(){if(!game)return;const os=prompt(`Final score: Clarkston ${pts(totals(game))} - ${game.opp} ? (opponent final)`,game.oppScore??oppLatest(game)??'');if(os===null)return;game.oppScore=os.trim()===''?null:+os;if(game.oppScore!=null&&oppIsLive(game))oppCorrect(game,oppLastP(game),game.oppScore);setRun(false);closeAst();past.unshift(game);game=null;sel=null;$('gdate').value=localDate();save();render();showReport(past[0])}
@@ -3146,7 +3220,7 @@ wrap('renderBox',function(){return game||past[0]});
 #viewBar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#ffc72c;color:#0a1f44;font-size:15px;padding:6px 10px;text-align:center}
 #viewBar b{background:#0a1f44;color:#ffc72c;border-radius:999px;padding:2px 10px;letter-spacing:.5px}
 body.viewOnly #teamBar,body.viewOnly #hmLvl,body.viewOnly #tabBar [data-tab=game],body.viewOnly #tabBar [data-tab=roster],body.viewOnly #game,body.viewOnly #roster,
-body.viewOnly #hmResume,body.viewOnly #hmNew,body.viewOnly #hmNext button,body.viewOnly #hmNext a,body.viewOnly #pbpAdd,body.viewOnly #pbpList button,body.viewOnly #pbpList select,body.viewOnly #pbpList input,
+body.viewOnly #hmResume,body.viewOnly #hmNew,body.viewOnly #hmNext button,body.viewOnly #hmNext a,body.viewOnly #pbpAdd,body.viewOnly #pbpAddSub,body.viewOnly #pbpList button,body.viewOnly #pbpList select,body.viewOnly #pbpList input,
 body.viewOnly #pastList [data-gi],body.viewOnly #pastList [data-os],body.viewOnly #pastList [data-oq],body.viewOnly #pastList [data-kp],body.viewOnly #pastList [data-scrim],body.viewOnly #pastList [data-x],
 body.viewOnly #schedEd,body.viewOnly #bkBox,body.viewOnly #nsBox,body.viewOnly #cloudBox,body.viewOnly #updBar{display:none!important}
 
